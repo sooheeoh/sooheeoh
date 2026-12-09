@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2027 만다라트</title>
+<meta name="claude:search" content="2026년을 질문에 하나씩 답하며 돌아본 뒤, 그 답을 바탕으로 2027년 만다라트(9×9 목표 계획표) 초안을 만들어 주는 페이지입니다. 한 화면에 한 질문씩 타자기처럼 나타나는 문답형 회고, 칸마다 고칠 수 있는 컬러 만다라트, 정사각·세로형 이미지 저장을 제공합니다. 연말 회고, 신년 계획, 목표 설정 도구.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* VOICE: 다정하지만 군더더기 없는 연말 편지. 질문은 크게, 말은 짧게.
+   IDEA: 한 장씩 넘기는 문답 카드가 마지막에 한 송이 만다라트로 피어난다.
+   PICTURE: 8색 블록이 가운데에서 바깥으로 피어나는 3×3 → 9×9 격자.
+   COLOUR and TYPE: 흰 바탕/밤엔 먹색, 토마토 레드 강조, 목표마다 고유색. Pretendard 한 가족.
+   LAYOUT: 한 화면 한 질문의 단일 칼럼, 결과는 격자 + 확대 편집 패널. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#141416,#f1f1f3);--mute:light-dark(#6b6b73,#a1a1aa);--line:light-dark(#e6e6ea,#2c2c32);--soft:light-dark(#f4f4f6,#1c1c20);--accent:#ff4d2e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip;word-break:keep-all}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.view{display:none}.view.on{display:block}
+.btn{min-height:44px;padding:0 20px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-size:15px}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.acc{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+/* intro */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center;min-height:min(78vh,720px)}
+h1{font-size:clamp(34px,5.4vw,56px);line-height:1.08;letter-spacing:-.03em;margin:0 0 18px;text-wrap:balance;font-weight:800}
+.lead{font-size:17px;color:var(--mute);max-width:34em;margin:0 0 28px}
+.steps{list-style:none;padding:0;margin:0 0 28px;display:grid;gap:10px}
+.steps li{display:flex;gap:12px;align-items:baseline}
+.steps b{flex:none;width:28px;height:28px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:13px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:20px;max-width:320px}
+.field input{min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-size:16px}
+.bloom{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;aspect-ratio:1;width:100%;max-width:520px;justify-self:center}
+.bloom i{border-radius:5px;background:var(--soft);transform:scale(.2);opacity:0;animation:pop .5s cubic-bezier(.2,.9,.3,1.3) forwards}
+@keyframes pop{to{transform:none;opacity:1}}
+/* question */
+.qtop{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+.bar{height:6px;background:var(--soft);border-radius:9px;overflow:hidden;margin-bottom:clamp(36px,9vh,90px)}
+.bar span{display:block;height:100%;background:var(--accent);transition:width .4s}
+.qbox{max-width:760px;margin:0 auto;min-height:60vh}
+.sec{font-weight:700;color:var(--accent);font-size:14px;margin-bottom:12px}
+.qtext{font-size:clamp(26px,3.6vw,38px);line-height:1.3;font-weight:750;letter-spacing:-.02em;margin:0 0 10px;min-height:2.6em;text-wrap:balance}
+.qtext .caret{display:inline-block;width:3px;height:.9em;background:var(--accent);margin-left:3px;vertical-align:-.08em;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.qhint{color:var(--mute);margin:0 0 26px}
+.ans{width:100%;min-height:150px;resize:vertical;border:0;border-bottom:2.5px solid var(--line);background:transparent;font-size:clamp(19px,2.2vw,23px);line-height:1.55;padding:8px 2px 14px}
+.ans:focus{outline:none;border-color:var(--accent)}
+.ex{margin:14px 0 0;padding:14px 16px;border-radius:12px;background:var(--soft);color:var(--mute);display:none}
+.ex.on{display:block}
+.ex button{margin-top:8px;border:0;background:none;color:var(--accent);font-weight:700;padding:6px 0;min-height:36px}
+.qnav{display:flex;justify-content:space-between;gap:10px;margin-top:28px;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{min-height:48px;padding:0 20px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-size:17px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.kbd{font-size:13px;color:var(--mute)}
+/* generating */
+.gen{max-width:620px;margin:10vh auto;text-align:center}
+.gen .bloom{max-width:300px;margin:0 auto 32px}
+.gen .bloom i{animation:pulse 1.4s ease-in-out infinite alternate;opacity:1;transform:none}
+@keyframes pulse{from{opacity:.25}to{opacity:1}}
+.gen h2{font-size:28px;margin:0 0 8px}
+.err{color:var(--accent);margin-top:16px}
+/* board */
+.bhead{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:24px}
+.bhead h2{font-size:clamp(30px,4.4vw,48px);line-height:1.08;margin:6px 0 0;letter-spacing:-.03em}
+.tag{display:inline-block;font-size:14px;font-weight:700;color:var(--accent)}
+.note{font-size:14px;color:var(--mute);margin:-12px 0 20px}
+.bwrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;aspect-ratio:1}
+.blk{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;border-radius:12px;padding:3px;border:2px solid transparent;background:none;text-align:center}
+.blk.sel{border-color:var(--ink)}
+.cell{border-radius:7px;display:grid;place-items:center;padding:3px;font-size:13px;line-height:1.25;overflow:hidden;background:color-mix(in srgb,var(--c) 14%,var(--bg));color:var(--ink);font-weight:500}
+.cell.g{background:var(--c);color:#fff;font-weight:750}
+.cell.core{background:var(--ink);color:var(--bg);font-weight:800}
+.cell span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.focus{position:sticky;top:16px;border:1.5px solid var(--line);border-radius:20px;padding:20px}
+.focus h3{margin:0 0 4px;font-size:22px}
+.why{color:var(--mute);font-size:14px;margin:0 0 14px;min-height:1.6em}
+.fg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
+.fg textarea{aspect-ratio:1;resize:none;border:0;border-radius:10px;padding:14px 8px 8px;font-size:15px;line-height:1.3;text-align:center;background:color-mix(in srgb,var(--c) 14%,var(--bg));display:flex}
+.fg textarea.g{background:var(--c);color:#fff;font-weight:700}
+.fg textarea.core{background:var(--ink);color:var(--bg);font-weight:800}
+.tools{margin-top:28px;padding-top:24px;border-top:1.5px solid var(--line)}
+.recap{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:28px}
+.recap div{background:var(--soft);border-radius:14px;padding:14px 16px}
+.recap b{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+/* modal */
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.55);display:none;place-items:center;padding:16px;z-index:9}
+.modal.on{display:grid}
+.mbox{background:var(--bg);border-radius:20px;padding:18px;max-width:560px;width:100%;max-height:92vh;overflow:auto}
+.mbox img{width:100%;border-radius:12px;display:block;margin-bottom:12px;border:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:10}
+.toast.on{opacity:1}
+@media(max-width:860px){.hero{grid-template-columns:1fr;min-height:0}.bloom{max-width:340px}.bwrap{grid-template-columns:1fr}.focus{position:static}}
+@media(max-width:600px){.cell{font-size:0;padding:0}.cell.g,.cell.core{font-size:0}.grid{gap:5px}.blk{gap:2px;padding:2px;border-radius:9px}.cell{border-radius:4px}.hero{gap:20px}.bloom{max-width:240px;order:-1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bloom i{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<section id="vIntro" class="view on"><div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>2026을 돌아보고,<br>2027을 그려요</h1>
+      <p class="lead">빈 칸 81개를 앞에 두면 막막해지죠. 질문에 하나씩 답하다 보면, 그 답이 2027년 만다라트 초안이 되어 돌아옵니다.</p>
+      <ol class="steps">
+        <li><b>1</b><span><strong>2026 돌아보기</strong> <span class="mute">· 7가지 질문</span></span></li>
+        <li><b>2</b><span><strong>2027 그려보기</strong> <span class="mute">· 4가지 질문</span></span></li>
+        <li><b>3</b><span><strong>만다라트 받기</strong> <span class="mute">· 고치고 이미지로 저장</span></span></li>
+      </ol>
+      <label class="field"><span class="small mute">이름 또는 닉네임 (이미지에 들어가요, 비워도 돼요)</span><input id="nm" maxlength="16" autocomplete="nickname"></label>
+      <div class="row">
+        <button class="btn acc" id="startBtn">회고 시작하기</button>
+        <button class="btn" id="resumeBtn" hidden>이어서 하기</button>
+      </div>
+      <p class="small mute" style="margin-top:14px">약 15분 · 답변은 이 브라우저에만 저장돼요.</p>
+    </div>
+    <div class="bloom" id="bloom" aria-hidden="true"></div>
+  </div>
+</div></section>
+
+<section id="vQ" class="view"><div class="wrap">
+  <div class="qtop"><span class="small mute" id="qCount"></span><button class="btn" id="homeBtn" style="min-height:36px;padding:0 14px;font-size:14px">처음으로</button></div>
+  <div class="bar"><span id="qBar"></span></div>
+  <div class="qbox">
+    <div class="sec" id="qSec"></div>
+    <h2 class="qtext" id="qText" aria-live="polite"></h2>
+    <p class="qhint" id="qHint"></p>
+    <div id="qInput"></div>
+    <div class="ex" id="qEx"><span id="qExText"></span><br><button id="useEx">이 예시로 시작하기</button></div>
+    <div class="qnav">
+      <div class="row"><button class="btn" id="prevBtn">이전</button><button class="btn" id="exBtn">예시 보기</button></div>
+      <div class="row"><span class="kbd" id="kbd">Enter 다음 · Shift+Enter 줄바꿈</span><button class="btn" id="skipBtn">건너뛰기</button><button class="btn pri" id="nextBtn">다음</button></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="vGen" class="view"><div class="wrap"><div class="gen">
+  <div class="bloom" id="genBloom" aria-hidden="true"></div>
+  <h2 id="genTitle">당신의 2027을 그리는 중</h2>
+  <p class="mute" id="genMsg">회고 답변을 읽고 핵심 목표와 8가지 방향을 찾고 있어요.</p>
+  <div id="genErr" class="err" hidden></div>
+  <div class="row" style="justify-content:center;margin-top:20px" id="genBtns" hidden>
+    <button class="btn pri" id="retryBtn">다시 시도</button><button class="btn" id="localBtn">기본 초안으로 보기</button><button class="btn" id="backQ">답변 고치기</button>
+  </div>
+</div></div></section>
+
+<section id="vBoard" class="view"><div class="wrap">
+  <div class="bhead">
+    <div><span class="tag" id="bTag"></span><h2 id="bCore"></h2></div>
+    <div class="row">
+      <button class="btn acc" id="saveSq">이미지 저장 · 정사각</button>
+      <button class="btn" id="saveSt">세로형 (배경화면)</button>
+    </div>
+  </div>
+  <p class="note" id="bNote"></p>
+  <div class="bwrap">
+    <div class="grid" id="grid"></div>
+    <aside class="focus" id="focus">
+      <h3 id="fTitle"></h3>
+      <p class="why" id="fWhy"></p>
+      <div class="fg" id="fg"></div>
+      <div class="row">
+        <button class="btn" id="regenBlk">이 블록 다시 만들기</button>
+        <button class="btn" id="undoBtn" disabled>되돌리기</button>
+      </div>
+      <p class="small mute" style="margin:12px 0 0">칸을 눌러 바로 고칠 수 있어요. 격자에서 블록을 눌러 고르세요.</p>
+    </aside>
+  </div>
+  <div class="recap" id="recap"></div>
+  <div class="tools row">
+    <button class="btn" id="regenAll">전체 다시 만들기</button>
+    <button class="btn" id="editAns">답변 수정하기</button>
+    <button class="btn" id="copyTxt">텍스트로 복사</button>
+    <button class="btn" id="resetAll">새로 시작</button>
+  </div>
+</div></section>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="이미지 저장"><div class="mbox">
+  <img id="mImg" alt="만다라트 이미지 미리보기">
+  <p class="small mute" id="mMsg" style="margin:0 0 12px">휴대폰에서는 이미지를 길게 눌러 저장할 수 있어요.</p>
+  <div class="row"><button class="btn acc" id="mSave">파일로 저장</button><button class="btn" id="mClose">닫기</button></div>
+</div></div>
+<div class="modal" id="cfm" role="dialog" aria-modal="true" aria-label="확인"><div class="mbox">
+  <p id="cfmMsg" style="margin:0 0 16px;font-size:17px"></p>
+  <div class="row"><button class="btn pri" id="cfmYes">확인</button><button class="btn" id="cfmNo">취소</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const COLORS=['#ff5a3c','#ff9f1a','#e9b800','#22b06b','#12a4c4','#3d6bff','#9b5de5','#ff5fa2'];
+const POS=[0,1,2,3,5,6,7,8]; // block / cell positions of the 8 goals around the center
+const AREAS=['건강','일·커리어','관계','돈','배움','마음','취미','생활습관','여행','창작'];
+const Q=[
+ {id:'word',sec:'2026 돌아보기',q:'2026년을 한 단어로 표현한다면?',h:'떠오르는 첫 단어면 충분해요.',ex:'전환',one:true},
+ {id:'moments',sec:'2026 돌아보기',q:'올해 가장 기억에 남는 순간 세 가지는?',h:'좋았던 일도, 힘들었던 일도 괜찮아요.',ex:'3월 새 팀으로 옮긴 첫날 / 여름에 혼자 떠난 제주 / 10월 하프마라톤 완주'},
+ {id:'proud',sec:'2026 돌아보기',q:'가장 뿌듯했던 일은 뭐였나요?',h:'남들이 몰라도 내가 아는 작은 성취면 충분해요.',ex:'아침 30분 책 읽기를 100일 동안 이어갔다'},
+ {id:'regret',sec:'2026 돌아보기',q:'아쉬웠던 일, 하려다 못 한 일은?',h:'자책 말고 사실만 적어봐요. 내년의 재료가 됩니다.',ex:'영어 공부를 세 번 시작하고 세 번 멈췄다'},
+ {id:'energy',sec:'2026 돌아보기',q:'올해 나에게 에너지를 준 것과 빼앗아간 것은?',h:'사람, 장소, 습관, 무엇이든요.',ex:'준 것: 주말 등산, 친구들과의 저녁 / 뺏은 것: 새벽까지 보던 쇼츠, 잦은 야근'},
+ {id:'self',sec:'2026 돌아보기',q:'올해 새로 알게 된 나의 모습이 있다면?',h:'"나는 생각보다 ~한 사람이구나" 하고 느낀 순간.',ex:'나는 계획보다 마감이 있어야 움직이는 사람이다'},
+ {id:'letter',sec:'2026 돌아보기',q:'2026년의 나에게 한마디 해준다면?',h:'친한 친구에게 말하듯이.',ex:'생각보다 잘 버텼어. 진짜 고생 많았어.'},
+ {id:'future',sec:'2027 그려보기',q:'2027년 12월, 어떤 모습의 내가 되어 있으면 좋겠어요?',h:'성과보다 상태를 떠올려 보세요. 어떤 기분일까요?',ex:'몸도 마음도 가볍고, 내 일에 자신감이 있는 사람'},
+ {id:'keep',sec:'2027 그려보기',q:'계속 이어갈 것과 이제 그만둘 것은?',h:'2026에서 가져갈 것과 두고 갈 것을 나눠봐요.',ex:'이어갈 것: 달리기, 하루 기록 / 그만둘 것: 남과 비교하기, 늦게 자기'},
+ {id:'areas',sec:'2027 그려보기',q:'2027년에 꼭 챙기고 싶은 영역을 골라주세요.',h:'최대 8개까지. 고른 영역이 만다라트의 8칸이 돼요.',chips:true},
+ {id:'one',sec:'2027 그려보기',q:'1년 뒤 "이건 해냈다"고 말하고 싶은 단 하나는?',h:'이 답이 만다라트의 한가운데에 놓여요.',ex:'첫 풀코스 마라톤 완주',one:true}
+];
+const KEY='mandalart2027.v1';
+let S={name:'',answers:{},step:0,board:null,ai:false,sel:0};
+let hist=[];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&typeof v==='object')S=Object.assign(S,v)}catch(e){}}
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)}
+function show(v){for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.id===v);window.scrollTo(0,0)}
+function confirmBox(msg){return new Promise(r=>{$('cfmMsg').textContent=msg;$('cfm').classList.add('on');$('cfmYes').onclick=()=>{$('cfm').classList.remove('on');r(true)};$('cfmNo').onclick=()=>{$('cfm').classList.remove('on');r(false)}})}
+
+/* ---------- intro bloom picture ---------- */
+function bloomColor(i){const b=Math.floor(i/27)*3+Math.floor((i%9)/3),c=Math.floor((i%27)/9)*3+i%3;if(b===4)return c===4?'var(--ink)':COLORS[POS.indexOf(c)];const k=POS.indexOf(b);return c===4?COLORS[k]:`color-mix(in srgb,${COLORS[k]} 22%,var(--bg))`}
+function drawBloom(el,anim){let h='';for(let i=0;i<81;i++){const r=Math.floor(i/9),c=i%9,d=Math.max(Math.abs(r-4),Math.abs(c-4));h+=`<i style="background:${bloomColor(i)};animation-delay:${anim?d*.12+(i%3)*.03:(d*.15)}s"></i>`}el.innerHTML=h}
+drawBloom($('bloom'),true);drawBloom($('genBloom'),false);
+
+/* ---------- questions ---------- */
+let typer=null;
+function typeText(el,text){clearInterval(typer);el.innerHTML='';const sp=document.createElement('span');const car=document.createElement('i');car.className='caret';el.append(sp,car);let i=0;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){sp.textContent=text;return}
+  typer=setInterval(()=>{i++;sp.textContent=text.slice(0,i);if(i>=text.length)clearInterval(typer)},38)}
+function renderQ(){
+  const q=Q[S.step];$('qCount').textContent=`${S.step+1} / ${Q.length}`;$('qBar').style.width=((S.step)/Q.length*100)+'%';
+  $('qSec').textContent=q.sec;typeText($('qText'),q.q);$('qHint').textContent=q.h;
+  $('qEx').classList.remove('on');$('exBtn').hidden=!q.ex;$('kbd').hidden=!!q.chips;$('prevBtn').disabled=S.step===0;
+  $('nextBtn').textContent=S.step===Q.length-1?'만다라트 만들기':'다음';
+  const box=$('qInput');
+  if(q.chips){const sel=S.answers.areas||[];box.innerHTML='<div class="chips">'+AREAS.map(a=>`<button class="chip" aria-pressed="${sel.includes(a)}" data-a="${esc(a)}">${esc(a)}</button>`).join('')+'</div>';
+    box.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{let s=S.answers.areas||[];const a=b.dataset.a;if(s.includes(a))s=s.filter(x=>x!==a);else{if(s.length>=8){toast('최대 8개까지 고를 수 있어요');return}s=[...s,a]}S.answers.areas=s;b.setAttribute('aria-pressed',s.includes(a));save()})}
+  else{box.innerHTML=`<textarea class="ans" id="ans" rows="${q.one?2:4}" placeholder="여기에 편하게 적어주세요"></textarea>`;const t=$('ans');t.value=S.answers[q.id]||'';
+    t.oninput=()=>{S.answers[q.id]=t.value;save()};t.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();next()}};setTimeout(()=>t.focus({preventScroll:true}),q.q.length*38*.6)}
+  $('qExText').textContent='예) '+(q.ex||'');
+}
+function next(){if(S.step<Q.length-1){S.step++;save();renderQ()}else{save();generate()}}
+$('nextBtn').onclick=next;
+$('skipBtn').onclick=next;
+$('prevBtn').onclick=()=>{if(S.step>0){S.step--;save();renderQ()}};
+$('exBtn').onclick=()=>$('qEx').classList.toggle('on');
+$('useEx').onclick=()=>{const q=Q[S.step],t=$('ans');if(!t)return;t.value=q.ex;S.answers[q.id]=q.ex;save();t.focus()};
+$('homeBtn').onclick=()=>{initIntro();show('vIntro')};
+
+function initIntro(){$('nm').value=S.name||'';const has=Object.values(S.answers).some(v=>v&&v.length);$('resumeBtn').hidden=!(has||S.board);$('resumeBtn').textContent=S.board?'내 만다라트 보기':'이어서 하기'}
+$('nm').oninput=e=>{S.name=e.target.value.trim();save()};
+$('startBtn').onclick=async()=>{if(S.board||Object.values(S.answers).some(v=>v&&v.length)){if(!await confirmBox('이전 답변을 지우고 처음부터 시작할까요?'))return;S.answers={};S.board=null}S.step=0;save();show('vQ');renderQ()};
+$('resumeBtn').onclick=()=>{if(S.board){show('vBoard');renderBoard()}else{show('vQ');renderQ()}};
+
+/* ---------- generation ---------- */
+const A=k=>{const v=S.answers[k];return Array.isArray(v)?v.join(', '):(v||'').trim()};
+function retroText(){return Q.map(q=>`[${q.q}]\n${A(q.id)||'(건너뜀)'}`).join('\n\n')}
+const RULES=`규칙:
+- core: 2027년 핵심 목표, 14자 이내, 마지막 질문의 답을 중심으로.
+- word: 2027년을 표현할 한 단어.
+- goals: 정확히 8개. 사용자가 고른 영역을 우선 반영하고, 모자라면 회고 내용에서 필요한 영역을 찾아 채움.
+  - title: 10자 이내 명사형.
+  - why: 회고의 어떤 답에서 나온 목표인지 40자 이내로, "~해서" 처럼 사용자의 말을 짚어줌.
+  - actions: 정확히 8개, 각 16자 이내. 빈도·숫자·기한이 들어간 구체적 행동 (예: "주 3회 30분 달리기").
+- 아쉬웠던 일은 작게 쪼개 다시 시도할 수 있게, 에너지를 뺏은 것은 줄이는 행동으로, 에너지를 준 것은 더 하는 행동으로.
+- 따뜻하지만 현실적으로. 한국어로.`;
+function promptAll(){return `당신은 따뜻하고 구체적인 목표 설계 코치입니다. 아래는 한 사람이 문답으로 작성한 2026년 회고입니다. 이를 바탕으로 2027년 만다라트(가운데 핵심 목표 1개, 세부 목표 8개, 각 실천 항목 8개)를 만들어 주세요.
+
+${retroText()}
+
+${RULES}
+
+JSON만 출력하세요. 다른 말은 쓰지 마세요.
+{"core":"","word":"","goals":[{"title":"","why":"","actions":["","","","","","","",""]}]}`}
+function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('응답을 읽지 못했어요');return JSON.parse(t.slice(a,b+1))}
+const cut=(s,n)=>String(s||'').trim().slice(0,n);
+function normGoal(g,i){g=g||{};const acts=Array.isArray(g.actions)?g.actions.map(x=>cut(x,40)):[];while(acts.length<8)acts.push('');return{title:cut(g.title,24)||('목표 '+(i+1)),why:cut(g.why,90),actions:acts.slice(0,8)}}
+function normBoard(o){const goals=(Array.isArray(o.goals)?o.goals:[]).slice(0,8);while(goals.length<8)goals.push(null);return{core:cut(o.core,30)||'나다운 2027',word:cut(o.word,12),goals:goals.map(normGoal)}}
+
+let sampleP=null;
+function getSample(){if(!sampleP)sampleP=(window.claude&&window.claude.use)?Promise.race([window.claude.use('sample'),new Promise(r=>setTimeout(()=>r(null),8000))]).catch(()=>null):Promise.resolve(null);return sampleP}
+getSample();
+let aborter=null;
+async function askClaude(prompt,onProg){const sample=await getSample();if(!sample)return null;aborter=new AbortController();
+  const r=await sample(prompt,{modelTier:'default',signal:aborter.signal,onText:({text})=>onProg&&onProg(text)});return parseJSON(r.text)}
+
+async function generate(){
+  show('vGen');$('genErr').hidden=true;$('genBtns').hidden=true;$('genTitle').textContent='당신의 2027을 그리는 중';$('genMsg').textContent='회고 답변을 읽고 핵심 목표와 8가지 방향을 찾고 있어요.';
+  try{
+    const o=await askClaude(promptAll(),t=>{const n=(t.match(/"title"/g)||[]).length;if(n)$('genMsg').textContent=`세부 목표 ${Math.min(n,8)} / 8 정리 중…`});
+    if(!o){S.board=localBoard();S.ai=false}else{S.board=normBoard(o);S.ai=true}
+    S.sel=4;hist=[];save();show('vBoard');renderBoard();
+  }catch(e){
+    $('genTitle').textContent='잠깐 문제가 생겼어요';
+    $('genErr').textContent=e&&e.code==='rate_limited'?'요청이 많아요. 잠시 후 다시 시도해 주세요.':e&&e.code==='not_granted'?'Claude 사용이 허용되지 않았어요. 기본 초안으로 볼 수 있어요.':'만다라트를 만들지 못했어요. 다시 시도하거나 기본 초안으로 볼 수 있어요.';
+    $('genErr').hidden=false;$('genBtns').hidden=false;$('genMsg').textContent='';
+  }
+}
+$('retryBtn').onclick=generate;
+$('localBtn').onclick=()=>{S.board=localBoard();S.ai=false;S.sel=4;hist=[];save();show('vBoard');renderBoard()};
+$('backQ').onclick=()=>{S.step=0;show('vQ');renderQ()};
+
+/* fallback draft without AI */
+const BANK={
+ '건강':['주 3회 30분 운동','밤 12시 전 잠들기','하루 물 2리터','계단 이용하기','주 1회 식단 기록','매일 10분 스트레칭','분기마다 몸무게 체크','연 1회 건강검진'],
+ '일·커리어':['분기 목표 3개 정하기','매주 금요일 회고','핵심 스킬 1개 깊게','월 1회 업무 공유','포트폴리오 정리','업계 사람 월 1명 만나기','야근 주 1회 이하','연말 성과 정리'],
+ '관계':['가족과 주 1회 통화','친구와 월 1회 저녁','고마운 사람에게 연락','약속 시간 지키기','먼저 안부 묻기','생일 챙기기','폰 없이 대화하기','새 모임 1곳 참여'],
+ '돈':['월 예산 세우기','소득 20% 저축','주 1회 지출 점검','비상금 3개월치','안 쓰는 구독 정리','투자 공부 월 1권','충동구매 24시간 룰','연말 자산 점검'],
+ '배움':['월 2권 읽기','매일 영어 15분','온라인 강의 1개 완주','배운 것 주 1회 기록','관심 분야 뉴스레터','분기 1회 세미나','새 도구 하나 익히기','배운 것 남에게 설명'],
+ '마음':['매일 감사 3가지','주 1회 혼자만의 시간','하루 5분 명상','비교 대신 기록 보기','힘들 때 말하기','디지털 휴식 주 1일','좋아하는 것 목록','월 1회 일기 돌아보기'],
+ '취미':['주말 2시간 취미','월 1회 전시·공연','새 취미 하나 시도','취미 기록 남기기','동호회 참여','작은 결과물 만들기','장비 정리하기','연말 취미 결산'],
+ '생활습관':['아침 7시 기상','자기 전 폰 끄기','주 1회 대청소','하루 계획 3줄','쇼츠 하루 30분 이하','같은 시간에 자기','매일 산책 20분','주간 계획 일요일'],
+ '여행':['분기 1회 근교 여행','버킷리스트 여행지 1곳','여행 적금','혼자 여행 해보기','여행 사진 정리','가족 여행 계획','새로운 동네 걷기','여행 기록 남기기'],
+ '창작':['주 1회 결과물 공개','매일 15분 쓰기·그리기','월 1개 작품 완성','작업 기록 SNS','좋아하는 작가 따라하기','피드백 받기','작업 공간 만들기','연말 작품집 만들기']};
+function localBoard(){let areas=[...(S.answers.areas||[])];for(const a of ['건강','일·커리어','관계','돈','배움','마음','생활습관','취미'])if(areas.length<8&&!areas.includes(a))areas.push(a);
+  const core=cut(A('one'),30)||'나다운 2027';
+  return normBoard({core,word:'',goals:areas.slice(0,8).map(a=>({title:a,why:'',actions:BANK[a]}))})}
+
+/* ---------- board ---------- */
+function cellsOf(b){const B=S.board;if(b===4)return[...Array(9)].map((_,c)=>c===4?B.core:B.goals[POS.indexOf(c)].title);
+  const g=B.goals[POS.indexOf(b)];return[...Array(9)].map((_,c)=>c===4?g.title:g.actions[c<4?c:c-1])}
+function colorOf(b,c){if(b===4)return c===4?'#000':COLORS[POS.indexOf(c)];return COLORS[POS.indexOf(b)]}
+function renderBoard(){const B=S.board;if(!B)return;
+  $('bTag').textContent=`${S.name?S.name+'의 ':''}2027 만다라트${B.word?' · '+B.word:''}`;$('bCore').textContent=B.core;
+  $('bNote').textContent=S.ai?'회고 답변을 바탕으로 Claude가 만든 초안이에요. 내 말로 고쳐 쓸수록 내 계획이 됩니다.':'AI 없이 고른 영역으로 만든 기본 초안이에요. 칸을 눌러 내 말로 바꿔 보세요.';
+  let h='';for(let b=0;b<9;b++){const cs=cellsOf(b);h+=`<button class="blk${S.sel===b?' sel':''}" data-b="${b}" aria-label="${esc(cs[4])} 블록 열기">`+cs.map((t,c)=>{const cls=b===4&&c===4?'core':c===4||b===4?'g':'';return`<div class="cell ${cls}" style="--c:${colorOf(b,c)}"><span>${esc(t)}</span></div>`}).join('')+'</button>'}
+  $('grid').innerHTML=h;$('grid').querySelectorAll('.blk').forEach(el=>el.onclick=()=>{S.sel=+el.dataset.b;save();renderBoard();if(innerWidth<860)$('focus').scrollIntoView({behavior:'smooth',block:'start'})});
+  renderFocus();renderRecap();$('undoBtn').disabled=!hist.length}
+function renderFocus(){const b=S.sel,B=S.board,cs=cellsOf(b);
+  $('fTitle').textContent=b===4?'핵심 목표와 8가지 방향':cs[4];$('fWhy').textContent=b===4?'가운데 칸을 고치면 주변 블록 제목도 함께 바뀌어요.':(B.goals[POS.indexOf(b)].why||'');
+  $('regenBlk').hidden=b===4;
+  $('fg').innerHTML=cs.map((t,c)=>{const cls=b===4&&c===4?'core':c===4||b===4?'g':'';return`<textarea class="${cls}" style="--c:${colorOf(b,c)}" data-c="${c}" maxlength="40" aria-label="칸 ${c+1}">${esc(t)}</textarea>`}).join('');
+  $('fg').querySelectorAll('textarea').forEach(t=>{t.onfocus=()=>{t.dataset.o=t.value};t.onchange=()=>{hist.push(JSON.stringify(S.board));if(hist.length>40)hist.shift();setCell(b,+t.dataset.c,t.value.trim());save();const s=S.sel;renderBoard();S.sel=s}})}
+function setCell(b,c,v){const B=S.board;if(b===4){if(c===4)B.core=v;else B.goals[POS.indexOf(c)].title=v}else{const g=B.goals[POS.indexOf(b)];if(c===4)g.title=v;else g.actions[c<4?c:c-1]=v}}
+function renderRecap(){const items=[['2026 한 단어',A('word')],['가장 뿌듯했던 일',A('proud')],['2026의 나에게',A('letter')]].filter(x=>x[1]);
+  $('recap').innerHTML=items.map(([k,v])=>`<div><b>${esc(k)}</b>${esc(v)}</div>`).join('')}
+$('undoBtn').onclick=()=>{if(!hist.length)return;S.board=JSON.parse(hist.pop());save();renderBoard()};
+$('regenBlk').onclick=async()=>{const b=S.sel;if(b===4)return;const k=POS.indexOf(b),g=S.board.goals[k];const btn=$('regenBlk');
+  const sample=await getSample();if(!sample){const alt=BANK[g.title];if(alt){hist.push(JSON.stringify(S.board));g.actions=[...alt].sort(()=>Math.random()-.5);save();renderBoard()}else toast('AI를 쓸 수 없어 이 블록은 직접 고쳐 주세요');return}
+  btn.disabled=true;btn.textContent='만드는 중…';
+  try{const o=await askClaude(`당신은 목표 설계 코치입니다. 아래 회고와 현재 만다라트를 보고, 세부 목표 "${g.title}"의 실천 항목 8개를 새로 만들어 주세요. 기존 항목과 겹치지 않게, 더 구체적으로.\n\n${retroText()}\n\n핵심 목표: ${S.board.core}\n기존 항목: ${g.actions.join(', ')}\n\n각 16자 이내, 빈도·숫자가 들어간 행동. why는 회고의 어떤 답에서 나왔는지 40자 이내.\nJSON만 출력: {"title":"${g.title.replace(/"/g,'')}","why":"","actions":["","","","","","","",""]}`);
+    hist.push(JSON.stringify(S.board));const n=normGoal(o,k);g.actions=n.actions;if(n.why)g.why=n.why;save();renderBoard();toast('새 실천 항목을 만들었어요')}
+  catch(e){toast(e&&e.code==='rate_limited'?'잠시 후 다시 시도해 주세요':'다시 만들지 못했어요')}
+  btn.disabled=false;btn.textContent='이 블록 다시 만들기'};
+$('regenAll').onclick=async()=>{if(await confirmBox('지금 고친 내용이 사라지고 새 초안을 만들어요. 계속할까요?'))generate()};
+$('editAns').onclick=()=>{S.step=0;show('vQ');renderQ()};
+$('resetAll').onclick=async()=>{if(!await confirmBox('모든 답변과 만다라트를 지우고 새로 시작할까요?'))return;S={name:S.name,answers:{},step:0,board:null,ai:false,sel:4};hist=[];save();initIntro();show('vIntro')};
+$('copyTxt').onclick=async()=>{const B=S.board;const t=`2027 만다라트${S.name?' · '+S.name:''}\n핵심 목표: ${B.core}\n\n`+B.goals.map((g,i)=>`${i+1}. ${g.title}\n`+g.actions.filter(Boolean).map(a=>'  - '+a).join('\n')).join('\n\n');
+  try{await navigator.clipboard.writeText(t);toast('텍스트를 복사했어요')}catch(e){toast('복사하지 못했어요')}};
+
+/* ---------- image export (canvas) ---------- */
+const FONT='"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+function wrap(ctx,text,maxW){const out=[];for(const word of String(text).split(/\s+/)){if(!word)continue;let cur=out.length?out[out.length-1]:'';const tryS=cur?cur+' '+word:word;
+    if(out.length&&ctx.measureText(tryS).width<=maxW){out[out.length-1]=tryS;continue}
+    let w='';for(const ch of word){if(ctx.measureText(w+ch).width>maxW&&w){out.push(w);w=ch}else w+=ch}out.push(w)}return out}
+function fitText(ctx,text,x,y,w,h,max,weight,color){ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let fs=max;fs>=10;fs-=1){ctx.font=`${weight} ${fs}px ${FONT}`;const lines=wrap(ctx,text,w*.86);const lh=fs*1.22;if(lines.length*lh<=h*.86||fs===10){const shown=lines.slice(0,Math.max(1,Math.floor(h*.86/lh)));const top=y+h/2-(shown.length-1)*lh/2;shown.forEach((l,i)=>ctx.fillText(l,x+w/2,top+i*lh));return}}}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+function mix(hex,a){const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return`rgb(${Math.round(255-(255-r)*a)},${Math.round(255-(255-g)*a)},${Math.round(255-(255-b)*a)})`}
+function drawGrid(ctx,x0,y0,size){const bg=size*.016,cg=size*.005,bs=(size-bg*2)/3,cs=(bs-cg*2)/3;
+  for(let b=0;b<9;b++){const bx=x0+(b%3)*(bs+bg),by=y0+Math.floor(b/3)*(bs+bg),cells=cellsOf(b);
+    cells.forEach((t,c)=>{const x=bx+(c%3)*(cs+cg),y=by+Math.floor(c/3)*(cs+cg),col=colorOf(b,c),core=b===4&&c===4,strong=c===4||b===4;
+      ctx.fillStyle=core?'#141416':strong?col:mix(col,.14);rr(ctx,x,y,cs,cs,cs*.12);ctx.fill();
+      fitText(ctx,t||'',x,y,cs,cs,core?cs*.2:strong?cs*.17:cs*.15,core?800:strong?700:500,strong?'#fff':'#141416')})}}
+async function makeImage(kind){try{await document.fonts.ready}catch(e){}
+  const W=kind==='sq'?2000:1440,H=kind==='sq'?2000:2560,cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H);const m=W*.07,B=S.board;ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  const tag=`${S.name?S.name+'의 ':''}2027 만다라트${B.word?' · '+B.word:''}`;
+  if(kind==='sq'){ctx.fillStyle='#ff4d2e';ctx.font=`700 ${W*.022}px ${FONT}`;ctx.fillText(tag,m,m+W*.02);
+    ctx.fillStyle='#141416';ctx.font=`800 ${W*.042}px ${FONT}`;ctx.fillText(B.core,m,m+W*.075);
+    const top=m+W*.11,size=Math.min(W-m*2,H-top-m*.8);drawGrid(ctx,(W-size)/2,top,size)}
+  else{const top0=H*.11;ctx.fillStyle='#ff4d2e';ctx.font=`700 ${W*.03}px ${FONT}`;ctx.fillText(tag,m,top0);
+    ctx.fillStyle='#141416';ctx.font=`800 ${W*.062}px ${FONT}`;const lines=wrap(ctx,B.core,W-m*2).slice(0,2);lines.forEach((l,i)=>ctx.fillText(l,m,top0+W*.085+i*W*.075));
+    const gy=top0+W*.13+lines.length*W*.075,size=W-m*2;drawGrid(ctx,m,gy,size);
+    ctx.textAlign='left';ctx.textBaseline='alphabetic';let y=gy+size+W*.09;const items=[['2026 한 단어',A('word')],['가장 뿌듯했던 일',A('proud')],['2026의 나에게',A('letter')]].filter(x=>x[1]);
+    for(const [k,v] of items){if(y>H-m)break;ctx.fillStyle='#8a8a92';ctx.font=`600 ${W*.024}px ${FONT}`;ctx.fillText(k,m,y);ctx.fillStyle='#141416';ctx.font=`500 ${W*.03}px ${FONT}`;const ls=wrap(ctx,v,W-m*2).slice(0,2);ls.forEach((l,i)=>ctx.fillText(l,m,y+W*.045+i*W*.042));y+=W*.075+ls.length*W*.042}}
+  return cv}
+let lastBlob=null,lastName='';
+async function openSave(kind){const cv=await makeImage(kind);lastName=`2027-mandalart-${kind==='sq'?'square':'story'}.png`;
+  lastBlob=await new Promise(r=>cv.toBlob(r,'image/png'));$('mImg').src=URL.createObjectURL(lastBlob);$('modal').classList.add('on')}
+$('saveSq').onclick=()=>openSave('sq');$('saveSt').onclick=()=>openSave('st');
+$('mClose').onclick=()=>$('modal').classList.remove('on');
+$('mSave').onclick=async()=>{if(!lastBlob)return;let dl=null;try{dl=window.claude&&window.claude.use?await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),3000))]):null}catch(e){}
+  if(dl){try{await dl.save({filename:lastName,data:lastBlob});toast('저장했어요')}catch(e){toast(e&&e.code==='declined'?'저장을 취소했어요':'여기서는 저장할 수 없어요. 이미지를 길게 눌러 저장해 주세요')}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(lastBlob);a.download=lastName;document.body.append(a);a.click();a.remove();toast('다운로드를 시작했어요')};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('modal').classList.remove('on')}});
+
+/* ---------- boot ---------- */
+load();initIntro();
+}
+</script>
+</body>
+</html>
